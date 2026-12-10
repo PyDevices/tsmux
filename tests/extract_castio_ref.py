@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Regenerate castif_ref.inc: castif's muxer functions, verbatim from git.
+"""Regenerate castio_ref.inc: castio's muxer functions, verbatim from git.
 
-    python extract_castif_ref.py [COMMIT]     (default ccccb28, the last castif
+    python extract_castio_ref.py [COMMIT]     (default ccccb28, the last castio
                                                with its own muxer)
 """
 
@@ -29,12 +29,12 @@ for name in NAMES:
         if src[j] == "}" and depth == 0:
             out.append(src[start:j + 1])
             break
-header = """// castif's MPEG-TS muxer as it was at omnipython-builds %s
-// (modules/castif/src/mod_castif.c), extracted verbatim by
-// tests/extract_castif_ref.py. compare_castif.c builds it beside tsmux_core.c
+header = """// castio's MPEG-TS muxer as it was at omnipython-builds %s, when castio was
+// still named castif (modules/castif/src/mod_castif.c), extracted verbatim by
+// tests/extract_castio_ref.py. compare_castio.c builds it beside tsmux_core.c
 // and checks both write the same packets. Do not edit: regenerate.
 
 """ % COMMIT
-with open(os.path.join(HERE, "castif_ref.inc"), "w") as f:
+with open(os.path.join(HERE, "castio_ref.inc"), "w") as f:
     f.write(header + "\n\n".join(out) + "\n")
 print("%d functions from %s" % (len(out), COMMIT))

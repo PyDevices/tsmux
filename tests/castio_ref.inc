@@ -1,6 +1,6 @@
-// castif's MPEG-TS muxer as it was at omnipython-builds ccccb28
-// (modules/castif/src/mod_castif.c), extracted verbatim by
-// tests/extract_castif_ref.py. compare_castif.c builds it beside tsmux_core.c
+// castio's MPEG-TS muxer as it was at omnipython-builds ccccb28, when castio was
+// still named castif (modules/castif/src/mod_castif.c), extracted verbatim by
+// tests/extract_castio_ref.py. compare_castio.c builds it beside tsmux_core.c
 // and checks both write the same packets. Do not edit: regenerate.
 
 static uint32_t crc32_mpeg(const uint8_t *data, size_t len) {

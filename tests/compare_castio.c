@@ -1,19 +1,19 @@
-// tsmux writes exactly the packets castif's own muxer did.
+// tsmux writes exactly the packets castio's own muxer did.
 //
-// castif_ref.inc is castif's muxer verbatim from git (extract_castif_ref.py);
+// castio_ref.inc is castio's muxer verbatim from git (extract_castio_ref.py);
 // this builds it beside tsmux_core.c, feeds both the same access units, LPCM
 // blocks and PCR-only ticks, with and without the audio track, and compares
 // every byte. `--plant` flips one byte of tsmux's output first, to show the
 // comparison can fail.
 //
-//   cc -O2 -I../src -o compare_castif compare_castif.c && ./compare_castif
+//   cc -O2 -I../src -o compare_castio compare_castio.c && ./compare_castio
 
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-// --- castif, as it was ------------------------------------------------------
+// --- castio, as it was ------------------------------------------------------
 #define PID_PMT 0x1000
 #define PID_VIDEO 0x100
 #define PCR_LEAD 36000
@@ -28,12 +28,12 @@ typedef struct {
     uint8_t pkt[188];
     uint8_t pes_head[20];
     uint8_t apes[18];
-} castif_obj_t;
+} castio_obj_t;
 
 static uint8_t *ref_buf;
 static size_t ref_len;
 
-static void rtp_push(castif_obj_t *c, const uint8_t *pkt) {
+static void rtp_push(castio_obj_t *c, const uint8_t *pkt) {
     (void)c;
     memcpy(ref_buf + ref_len, pkt, 188);
     ref_len += 188;
@@ -45,7 +45,9 @@ static void rtp_push(castif_obj_t *c, const uint8_t *pkt) {
 #define build_tables ref_build_tables
 #define ts_header ref_ts_header
 #define pts_field ref_pts_field
-#include "castif_ref.inc"
+#define castif_obj_t castio_obj_t   // the reference predates castio's rename
+#include "castio_ref.inc"
+#undef castif_obj_t
 #undef crc32_mpeg
 #undef build_section
 #undef build_tables
@@ -72,7 +74,7 @@ static uint32_t rnd(void) {
 }
 
 static int run(int audio, int plant) {
-    castif_obj_t c;
+    castio_obj_t c;
     memset(&c, 0, sizeof(c));
     c.audio_on = audio;
     static const uint8_t H[20] = {0, 0, 1, 0xe0, 0, 0, 0x80, 0x80, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 9, 0xf0};
@@ -131,7 +133,7 @@ static int run(int audio, int plant) {
             }
         }
     }
-    printf("audio=%d: %d frames, castif %zu packets, tsmux %zu packets, %s",
+    printf("audio=%d: %d frames, castio %zu packets, tsmux %zu packets, %s",
         audio, frames, ref_len / 188, new_len / 188, diff ? "DIFFERENT" : "identical");
     if (diff && first != (size_t)-1) {
         printf(" (first at byte %zu, packet %zu)", first, first / 188);
@@ -145,6 +147,6 @@ int main(int argc, char **argv) {
     ref_buf = malloc(64 << 20);
     new_buf = malloc(64 << 20);
     int bad = run(0, plant) | run(1, plant);
-    printf(bad ? "FAIL\n" : "PASS: tsmux writes castif's stream byte for byte\n");
+    printf(bad ? "FAIL\n" : "PASS: tsmux writes castio's stream byte for byte\n");
     return bad;
 }
