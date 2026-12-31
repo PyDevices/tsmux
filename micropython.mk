@@ -5,7 +5,7 @@ TSMUX_DIR := $(USERMOD_DIR)/src
 # The _api headers come from the natmod kit. Set MODULE_API_DIR to its
 # natmod/include folder if the kit is not checked out beside this module.
 TSMUX_API_DIR := $(MODULE_API_DIR)
-ifeq ($(origin MODULE_API_DIR),undefined)
+ifeq ($(strip $(MODULE_API_DIR)),)
 TSMUX_API_DIR := $(patsubst %/module_api.h,%,$(firstword $(wildcard \
     $(USERMOD_DIR)/../micropython-natmod/natmod/include/module_api.h \
     $(USERMOD_DIR)/../.micropython-natmod/natmod/include/module_api.h)))
