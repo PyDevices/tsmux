@@ -2,7 +2,11 @@
 # MicroPython in it (castio links the same file on the P4); mod_tsmux.c is the
 # Python binding.
 TSMUX_DIR := $(USERMOD_DIR)/src
-CFLAGS_USERMOD += -I$(TSMUX_DIR)/../..
+# module_api.h and module_api_head.h, which publish tsmux._api, are the natmod
+# kit's (natmod/include in PyDevices/micropython-natmod). Set MODULE_API_DIR to
+# that folder; without it they are looked for beside this module's folder.
+MODULE_API_DIR ?= $(TSMUX_DIR)/../..
+CFLAGS_USERMOD += -I$(MODULE_API_DIR)
 
 CFLAGS_USERMOD += -I$(TSMUX_DIR)
 

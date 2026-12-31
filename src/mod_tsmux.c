@@ -20,7 +20,6 @@
 #include "py/objstr.h"
 #include "py/runtime.h"
 
-#include "module_api.h"
 #include "tsmux_core.h"
 
 #if MICROPY_ENABLE_DYNRUNTIME
@@ -340,6 +339,11 @@ MP_DEFINE_CONST_OBJ_TYPE(
 #if !MICROPY_ENABLE_DYNRUNTIME
 static const MP_DEFINE_STR_OBJ(tsmux_revision_obj, TSMUX_REVISION);
 #endif
+
+// Included after this file's own qstrs: MicroPython's qstr scan files a
+// header's qstrs under the last source file it saw, and stops with an error
+// when it has seen none yet, as in a firmware with only this user C module.
+#include "module_api.h"
 
 #if !MICROPY_ENABLE_DYNRUNTIME
 static const tsmux_api_t tsmux_api = {

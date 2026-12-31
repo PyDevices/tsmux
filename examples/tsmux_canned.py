@@ -10,7 +10,7 @@ Needs: Unix MicroPython with tsmux, and this repository's test fixture.
 
 Run it from the repository root:
 
-    micropython modules/tsmux/examples/tsmux_canned.py
+    micropython examples/tsmux_canned.py
     ffplay stream.m3u8
 
 Tested on: Unix MicroPython 1.29.0 with native x64 tsmux.
@@ -20,11 +20,11 @@ import sys
 
 import tsmux
 
-sys.path.insert(0, "modules/tsmux/tests")
+sys.path.insert(0, "tests")
 from tsmux_fixture import access_units, is_key
 
 # Change these to match your setup.
-VIDEO = "modules/tsmux/tests/canned_160x96.h264"
+VIDEO = "tests/canned_160x96.h264"
 FPS = 30
 
 # Read the prerecorded access units and add them to the segmenter.
