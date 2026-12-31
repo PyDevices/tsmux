@@ -13,8 +13,10 @@ Copy them to your computer and play the playlist with ffplay or VLC.
 A real stream serves the same playlist and segments over HTTP while the
 encoder runs; the Segmenter keeps the newest ones for that.
 
-Needs: an ESP32-P4 board, and firmware built with h264enc, tsmux, pixelops
-and pygraphics (OmniPython firmware for the ESP32-P4 has them all).
+Needs: tsmux, which runs on any board. This example also encodes its frames
+with h264enc, so it needs an ESP32-P4 board and firmware built with h264enc,
+tsmux, pixelops and pygraphics (OmniPython firmware for the ESP32-P4 has
+them all).
 
 Run it:
 
