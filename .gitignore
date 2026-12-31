@@ -1,0 +1,4 @@
+__pycache__/
+*.mpy
+stream.m3u8
+seg*.ts

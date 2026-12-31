@@ -14,7 +14,7 @@ A real stream serves the same playlist and segments over HTTP while the
 encoder runs; the Segmenter keeps the newest ones for that.
 
 Needs: an ESP32-P4 board, and firmware built with h264enc, tsmux, pixelops
-and pygraphics (``--modules all`` has them all).
+and pygraphics (OmniPython firmware for the ESP32-P4 has them all).
 
 Run it:
 

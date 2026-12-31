@@ -1,30 +1,74 @@
-# tsmux — MPEG-TS and HLS from H.264
+![A test-pattern frame with a timestamp, decoded by ffmpeg from tsmux's HLS segments](assets/frame.png)
 
-`import tsmux` wraps H.264 access units in MPEG-TS, and cuts them into HLS
-segments with a playlist, so a board can serve live video to anything that
-plays HLS: VLC, a browser with hls.js, or any other HLS player. Portable C for firmware builds.
+# tsmux
 
-On stock MicroPython with `omip` and `requests` installed, install it with
-`import omip; omip.install("tsmux")`. Firmware that uses castio must include
-`tsmux` in the firmware build: the standalone native module does not supply
-castio's C interface.
+tsmux is the part of OmniPython that wraps H.264 in MPEG-TS and cuts it into
+HLS segments with a playlist, on MicroPython-compatible boards, so a board can
+serve live video to anything that plays HLS: VLC, a browser with hls.js, or
+any other HLS player.
+
+OmniPython firmware has tsmux built in. On stock MicroPython 1.29:
 
 ```python
-import h264enc, tsmux
-enc = h264enc.Encoder(1280, 720, 20, 20)        # a keyframe every second
-hls = tsmux.Segmenter(segments=3, target=1000)  # 1 s segments, last 3 kept
-while True:
-    au = enc.encode(framebuffer)
-    hls.add(au, pts_90khz, enc.keyframe)
-    # serve hls.playlist() as stream.m3u8 and hls.segment(n) as seg<n>.ts
+import omip
+omip.install("tsmux")
 ```
 
-A whole board screen served as HLS, with the encoder and the HTTP server in
-a task of their own, is `HlsDisplay` in the
-[castdisplay](https://github.com/PyDevices/apps/tree/main/lib/castdisplay)
-package.
+`omip` installs the native `.mpy` that fits your board. Run
+`mip.install("github:PyDevices/omnipython/lib/omip.py")` once to put it on the
+board. Plain `mip` can't choose a native file.
 
-[`examples/tsmux_simpletest.py`](examples/tsmux_simpletest.py) cuts encoded video into HLS segments and a playlist that ffplay or VLC streams. For a prerecorded fixture, run [`examples/tsmux_canned.py`](examples/tsmux_canned.py) from the repository root.
+This muxes the prerecorded video in [`tests/`](tests), run from a clone of
+this repository:
+
+```python
+import sys
+
+import tsmux
+
+sys.path.insert(0, "tests")
+from tsmux_fixture import access_units, is_key
+
+# Cut 90 frames of 30 fps H.264 into segments of at least one second.
+with open("tests/canned_160x96.h264", "rb") as f:
+    units = access_units(f.read())
+hls = tsmux.Segmenter(segments=3, target=1000)
+for n, au in enumerate(units):
+    hls.add(au, 90000 + n * 3000, is_key(au))
+
+# Serve these as stream.m3u8 and seg<n>.ts; here they go to files.
+with open("stream.m3u8", "w") as f:
+    f.write(hls.playlist())
+for n in range(hls.first, hls.first + hls.count):
+    with open("seg%d.ts" % n, "wb") as f:
+        f.write(hls.segment(n))
+print(hls.playlist())
+```
+
+```text
+#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:1
+#EXT-X-MEDIA-SEQUENCE:0
+#EXTINF:1.000,
+seg0.ts
+#EXTINF:1.000,
+seg1.ts
+```
+
+`ffplay stream.m3u8` plays it; the picture at the top of this page is its
+46th frame.
+
+[API](#api) · [Examples](examples/) · [Roadmap](ROADMAP.md)
+
+On a board, the access units come from an encoder such as h264enc, one a
+frame, and an HTTP server hands out the playlist and segments. A whole board
+screen served as HLS, with the encoder and the server in a task of their own,
+is `HlsDisplay` in the
+[castdisplay](https://github.com/PyDevices/apps/tree/main/lib/castdisplay)
+package. [`examples/tsmux_simpletest.py`](examples/tsmux_simpletest.py) does
+that with the encoder on an ESP32-P4, and
+[`examples/tsmux_canned.py`](examples/tsmux_canned.py) is the example above.
 
 ## API
 
@@ -62,7 +106,7 @@ type 0x83. LPCM is not an HLS audio format: a Roku plays it silent.
 [`src/tsmux_core.h`](src/tsmux_core.h) is the muxer with no MicroPython in it, writing each
 188-byte packet to a callback. castio uses the firmware-resident `tsmux_api_t`
 through an optional accessor, so it still builds without tsmux. Other C modules
-can look up `tsmux._api` with [`module_api.h`](../module_api.h).
+can look up `tsmux._api` with [`module_api.h`](https://github.com/PyDevices/micropython-natmod/blob/v0.2.0/natmod/include/module_api.h).
 
 ## Tests
 
@@ -72,4 +116,65 @@ has ffmpeg decode the stream, each segment alone and the playlist.
 [`tests/compare_castio.c`](tests/compare_castio.c) builds castio's muxer as it was (extracted verbatim
 from git by [`tests/extract_castio_ref.py`](tests/extract_castio_ref.py)) beside tsmux and checks they write
 the same bytes: 86,000 packets, every packet-boundary size, with and without
-LPCM. CI runs all three ([`.github/workflows/tsmux.yml`](../../.github/workflows/tsmux.yml)).
+LPCM. CI runs all three ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
+## A native .mpy for stock MicroPython
+
+[`natmod/`](natmod) builds `tsmux.mpy` from this repository's C, with
+`Segmenter` and `Muxer` in it. It uses the
+[native module build kit](https://github.com/PyDevices/micropython-natmod),
+which the first build clones into `natmod/` at the tag `NATMOD_KIT_REF`
+names (set `NATMOD_DIR` to use your own checkout). Point `MPY_DIR` at a
+checkout of the MicroPython release the board runs, with `mpy-cross` built,
+since a native file's format is tied to it:
+
+```bash
+git clone --branch v1.29.0 https://github.com/micropython/micropython
+make -C micropython/mpy-cross
+make -C natmod MPY_DIR="$PWD/micropython" ARCH=xtensawin
+```
+
+Copy `natmod/tsmux.mpy` onto the board as `/lib/tsmux.mpy`.
+
+| `ARCH` | Chips | Size |
+|---|---|---|
+| `xtensawin` | ESP32, ESP32-S3 | 5.3 KB |
+| `rv32imc` | ESP32-C3, ESP32-C6, ESP32-P4 | 5.2 KB |
+| `armv6m` | RP2040 | 4.9 KB |
+| `armv7emsp` | RP2350, STM32 | 4.3 KB |
+| `x64` | the unix port on a PC | 5.7 KB |
+
+The build needs pyelftools and `ar` in the Python that Make runs, and that
+architecture's GCC on `PATH`: Espressif's `xtensa-esp-elf` for `xtensawin`,
+`riscv64-unknown-elf-gcc` with picolibc for `rv32imc`, and `arm-none-eabi-gcc`
+with newlib for `armv6m` and `armv7emsp`.
+
+The native file leaves out `tsmux._api`, so a firmware that uses castio needs
+tsmux built in. On MicroPython a package folder, or a `.py`, wins over a
+`.mpy` of the same name in the same folder.
+
+## Build it into firmware
+
+tsmux is a MicroPython user C module, and this repository is its folder. It
+publishes `tsmux._api` through two headers from the
+[native module build kit](https://github.com/PyDevices/micropython-natmod),
+`module_api.h` and `module_api_head.h` in its `natmod/include` folder. Clone
+both, then name tsmux in `USER_C_MODULES` and the kit's headers in
+`MODULE_API_DIR`:
+
+```bash
+git clone https://github.com/PyDevices/tsmux
+git init kit
+git -C kit fetch --depth 1 https://github.com/PyDevices/micropython-natmod \
+    "$(sed -n 's/^NATMOD_KIT_REF ?= //p' tsmux/natmod/Makefile)"
+git -C kit checkout FETCH_HEAD
+make -C micropython/ports/unix submodules
+make -C micropython/ports/unix USER_C_MODULES="$PWD/tsmux" \
+    MODULE_API_DIR="$PWD/kit/natmod/include"
+```
+
+The ports that build with CMake, such as `rp2` and `esp32`, take the same two
+settings. Without `MODULE_API_DIR`, the headers are looked for in the folder
+that holds `tsmux`.
+
+OmniPython is made by [PyDevices](https://pydevices.com).

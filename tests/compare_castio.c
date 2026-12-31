@@ -6,7 +6,7 @@
 // every byte. `--plant` flips one byte of tsmux's output first, to show the
 // comparison can fail.
 //
-//   cc -O2 -I../src -o compare_castio compare_castio.c && ./compare_castio
+//   cc -O2 -I../src -I<kit>/natmod/include -o compare_castio compare_castio.c && ./compare_castio
 
 #include <stdint.h>
 #include <stdio.h>
