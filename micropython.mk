@@ -2,11 +2,18 @@
 # MicroPython in it (castio links the same file on the P4); mod_tsmux.c is the
 # Python binding.
 TSMUX_DIR := $(USERMOD_DIR)/src
-# module_api.h and module_api_head.h, which publish tsmux._api, are the natmod
-# kit's (natmod/include in PyDevices/micropython-natmod). Set MODULE_API_DIR to
-# that folder; without it they are looked for beside this module's folder.
-MODULE_API_DIR ?= $(TSMUX_DIR)/../..
-CFLAGS_USERMOD += -I$(MODULE_API_DIR)
+# The _api headers come from the natmod kit. Set MODULE_API_DIR to its
+# natmod/include folder if the kit is not checked out beside this module.
+TSMUX_API_DIR := $(MODULE_API_DIR)
+ifeq ($(origin MODULE_API_DIR),undefined)
+TSMUX_API_DIR := $(patsubst %/module_api.h,%,$(firstword $(wildcard \
+    $(USERMOD_DIR)/../micropython-natmod/natmod/include/module_api.h \
+    $(USERMOD_DIR)/../.micropython-natmod/natmod/include/module_api.h)))
+ifeq ($(TSMUX_API_DIR),)
+$(error tsmux: set MODULE_API_DIR to the kit's natmod/include or run 'git clone -b v0.2.0 https://github.com/PyDevices/micropython-natmod' beside tsmux)
+endif
+endif
+CFLAGS_USERMOD += -I$(TSMUX_API_DIR)
 
 CFLAGS_USERMOD += -I$(TSMUX_DIR)
 

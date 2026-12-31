@@ -11,15 +11,24 @@ if(NOT TSMUX_REVISION)
     set(TSMUX_REVISION "unknown")
 endif()
 
-# module_api.h and module_api_head.h, which publish tsmux._api, are the natmod
-# kit's (natmod/include in PyDevices/micropython-natmod). Set MODULE_API_DIR,
-# as a CMake or an environment variable, to that folder; without it they are
-# looked for beside this module's folder.
-if(NOT MODULE_API_DIR)
-    if(DEFINED ENV{MODULE_API_DIR})
-        set(MODULE_API_DIR $ENV{MODULE_API_DIR})
-    else()
-        set(MODULE_API_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
+# The _api headers come from the natmod kit. Set MODULE_API_DIR to its
+# natmod/include folder if the kit is not checked out beside this module.
+if(MODULE_API_DIR)
+    set(TSMUX_API_DIR "${MODULE_API_DIR}")
+elseif(DEFINED ENV{MODULE_API_DIR})
+    set(TSMUX_API_DIR "$ENV{MODULE_API_DIR}")
+else()
+    foreach(_kit micropython-natmod .micropython-natmod)
+        set(TSMUX_API_DIR "${CMAKE_CURRENT_LIST_DIR}/../${_kit}/natmod/include")
+        if(EXISTS "${TSMUX_API_DIR}/module_api.h")
+            break()
+        endif()
+        unset(TSMUX_API_DIR)
+    endforeach()
+    if(NOT TSMUX_API_DIR)
+        message(FATAL_ERROR
+            "tsmux: set MODULE_API_DIR to the kit's natmod/include or run "
+            "'git clone -b v0.2.0 https://github.com/PyDevices/micropython-natmod' beside tsmux")
     endif()
 endif()
 
@@ -30,7 +39,7 @@ target_sources(usermod_tsmux INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/src/tsmux_core.c
 )
 target_include_directories(usermod_tsmux INTERFACE
-    ${MODULE_API_DIR}
+    ${TSMUX_API_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/src
 )
 target_link_libraries(usermod INTERFACE usermod_tsmux)
