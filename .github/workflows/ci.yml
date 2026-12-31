@@ -65,10 +65,74 @@ jobs:
 
       - name: Build again with the kit beside tsmux and no MODULE_API_DIR
         run: |
+          unset MODULE_API_DIR
           cp -r kit micropython-natmod
           make -C mpy/ports/unix -j4 BUILD=build-sibling USER_C_MODULES="$GITHUB_WORKSPACE/tsmux"
           mpy/ports/unix/build-sibling/micropython tsmux/tests/check_api.py
+
+      - name: Check the CMake kit lookup and Make's hidden sibling
+        run: |
+          unset MODULE_API_DIR
+          probe=$(mktemp -d)
+          trap 'rm -rf "$probe"' EXIT
+          cat > "$probe/CMakeLists.txt" <<'EOF'
+          cmake_minimum_required(VERSION 3.16)
+          project(kit_lookup NONE)
+          add_library(usermod INTERFACE)
+          include("${MODULE_DIR}/micropython.cmake")
+          get_target_property(includes usermod_tsmux INTERFACE_INCLUDE_DIRECTORIES)
+          foreach(dir IN LISTS includes)
+              if(EXISTS "${dir}/module_api.h")
+                  get_filename_component(dir "${dir}" ABSOLUTE)
+                  list(APPEND kit_includes "${dir}")
+              endif()
+          endforeach()
+          if(NOT "${kit_includes}" STREQUAL "${EXPECTED_INCLUDE}")
+              message(FATAL_ERROR "Expected ${EXPECTED_INCLUDE}, got ${kit_includes}")
+          endif()
+          message(STATUS "Kit include: ${kit_includes}")
+          EOF
+          cat > "$probe/lookup.mk" <<'EOF'
+          include $(USERMOD_DIR)/micropython.mk
+          include-dir: ; @printf '%s\n' "$(abspath $(patsubst -I%,%,$(filter -I%/natmod/include,$(CFLAGS_USERMOD))))"
+          EOF
+
+          configure() {
+            local name=$1
+            shift
+            cmake -S "$probe" -B "$probe/$name" -DMODULE_DIR="$PWD/tsmux" "$@"
+          }
+          make_include() {
+            make -s -f "$probe/lookup.mk" USERMOD_DIR="$PWD/tsmux" include-dir
+          }
+
+          ln -s kit .micropython-natmod
+          configure sibling -DEXPECTED_INCLUDE="$PWD/micropython-natmod/natmod/include"
+          configure explicit -DEXPECTED_INCLUDE="$PWD/kit/natmod/include" \
+            -DMODULE_API_DIR="$PWD/kit/natmod/include"
           rm -rf micropython-natmod
+          hidden="$PWD/.micropython-natmod/natmod/include"
+          configure hidden -DEXPECTED_INCLUDE="$hidden"
+          actual=$(make_include)
+          echo "Make kit include: $actual"
+          test "$actual" = "$hidden"
+
+          rm .micropython-natmod
+          expect_missing() {
+            if "$@" > "$probe/missing.log" 2>&1; then
+              echo "$* succeeded without the kit" >&2
+              exit 1
+            fi
+            cat "$probe/missing.log"
+            grep -Fq 'NATMOD_KIT_REF from natmod/Makefile' "$probe/missing.log"
+            grep -Fq 'git clone https://github.com/PyDevices/micropython-natmod' "$probe/missing.log"
+          }
+          expect_missing configure missing
+          expect_missing make_include
+
+      - name: Remove the sibling kit checkouts
+        if: always()
+        run: rm -rf micropython-natmod .micropython-natmod
 
       - name: tsmux writes castio's stream byte for byte
         working-directory: tsmux/tests

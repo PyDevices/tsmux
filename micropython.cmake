@@ -27,8 +27,9 @@ else()
     endforeach()
     if(NOT TSMUX_API_DIR)
         message(FATAL_ERROR
-            "tsmux: set MODULE_API_DIR to the kit's natmod/include or run "
-            "'git clone -b v0.2.0 https://github.com/PyDevices/micropython-natmod' beside tsmux")
+            "tsmux: set MODULE_API_DIR to the kit's natmod/include or clone the kit beside tsmux.\n"
+            "  git clone https://github.com/PyDevices/micropython-natmod\n"
+            "Check out NATMOD_KIT_REF from natmod/Makefile.")
     endif()
 endif()
 
