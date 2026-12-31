@@ -1,0 +1,84 @@
+# tsmux from a bare clone as a user C module of stock MicroPython's unix port,
+# with the natmod kit's module_api headers at the commit natmod/Makefile pins:
+# castio's frozen muxer against tsmux_core.c byte for byte, the canned stream
+# muxed to TS and HLS, and ffmpeg decoding the stream, each segment and the
+# playlist.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a pull request cancels the run it supersedes. A push to main is
+# never cancelled: each one keeps its own record.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  MPY_TAG: v1.29.0
+
+jobs:
+  style:
+    uses: PyDevices/.github/.github/workflows/reusable-style-check.yml@publishing-v38
+
+  unix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: tsmux
+          # The build stamps the module with `git describe`.
+          fetch-depth: 0
+
+      - name: Install the unix port's build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libffi-dev pkg-config ffmpeg
+
+      - name: MicroPython ${{ env.MPY_TAG }} and its mpy-cross
+        run: |
+          git clone --depth 1 --branch "$MPY_TAG" https://github.com/micropython/micropython.git mpy
+          make -C mpy/mpy-cross -j4
+          make -C mpy/ports/unix submodules
+
+      - name: The natmod kit, for module_api.h
+        run: |
+          ref=$(sed -n 's/^NATMOD_KIT_REF ?= //p' tsmux/natmod/Makefile)
+          git init --quiet kit
+          git -C kit fetch --quiet --depth 1 https://github.com/PyDevices/micropython-natmod "$ref"
+          git -C kit checkout --quiet FETCH_HEAD
+
+      - name: Build the unix port with tsmux
+        run: |
+          make -C mpy/ports/unix -j4 USER_C_MODULES="$GITHUB_WORKSPACE/tsmux" \
+            MODULE_API_DIR="$GITHUB_WORKSPACE/kit/natmod/include"
+
+      - name: The C function table, tsmux._api
+        run: mpy/ports/unix/build-standard/micropython tsmux/tests/check_api.py
+
+      - name: tsmux writes castio's stream byte for byte
+        working-directory: tsmux/tests
+        run: |
+          cc -O2 -Wall -Werror=undef -Wno-unused-function -I../src -I"$GITHUB_WORKSPACE/kit/natmod/include" -o compare_castio compare_castio.c
+          ./compare_castio
+          ! ./compare_castio --plant
+
+      - name: Mux the canned stream into TS and HLS
+        run: mpy/ports/unix/build-standard/micropython tsmux/tests/test_tsmux.py --out tsout
+
+      - name: ffmpeg decodes the stream, each segment and the playlist
+        run: python3 tsmux/tests/check_tsmux_ffmpeg.py tsout
+
+      - name: The canned example runs from the repository root
+        working-directory: tsmux
+        run: |
+          ../mpy/ports/unix/build-standard/micropython examples/tsmux_canned.py | tee canned.out
+          grep -q 'Wrote stream.m3u8 and 2 segments' canned.out
+          ffprobe -v error stream.m3u8
