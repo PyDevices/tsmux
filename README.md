@@ -106,7 +106,7 @@ type 0x83. LPCM is not an HLS audio format: a Roku plays it silent.
 [`src/tsmux_core.h`](src/tsmux_core.h) is the muxer with no MicroPython in it, writing each
 188-byte packet to a callback. castio uses the firmware-resident `tsmux_api_t`
 through an optional accessor, so it still builds without tsmux. Other C modules
-can look up `tsmux._api` with [`module_api.h`](https://github.com/PyDevices/micropython-natmod/blob/d931d6cc649eabf1f828e357f450aba696562671/natmod/include/module_api.h).
+can look up `tsmux._api` with [`module_api.h`](https://github.com/PyDevices/micropython-natmod/blob/v0.2.0/natmod/include/module_api.h).
 
 ## Tests
 
@@ -123,7 +123,7 @@ LPCM. CI runs all three ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
 [`natmod/`](natmod) builds `tsmux.mpy` from this repository's C, with
 `Segmenter` and `Muxer` in it. It uses the
 [native module build kit](https://github.com/PyDevices/micropython-natmod),
-which the first build clones into `natmod/` at the commit `NATMOD_KIT_REF`
+which the first build clones into `natmod/` at the tag `NATMOD_KIT_REF`
 names (set `NATMOD_DIR` to use your own checkout). Point `MPY_DIR` at a
 checkout of the MicroPython release the board runs, with `mpy-cross` built,
 since a native file's format is tied to it:

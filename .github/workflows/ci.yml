@@ -1,5 +1,5 @@
 # tsmux from a bare clone as a user C module of stock MicroPython's unix port,
-# with the natmod kit's module_api headers at the commit natmod/Makefile pins:
+# with the natmod kit's module_api headers at the tag natmod/Makefile pins:
 # castio's frozen muxer against tsmux_core.c byte for byte, the canned stream
 # muxed to TS and HLS, and ffmpeg decoding the stream, each segment and the
 # playlist.
