@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MPEG-TS and HLS muxing for H.264 as a native module for stock MicroPython",
   "stands_in_for": "tsmux",
   "native_release": {
