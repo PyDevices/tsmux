@@ -27,20 +27,20 @@ permissions:
 jobs:
   build:
     if: ${{ !inputs.tag }}
-    uses: PyDevices/micropython-natmod/.github/workflows/natmod-build.yml@v0.2.0
+    uses: PyDevices/micropython-natmod/.github/workflows/natmod-build.yml@v0.2.1
     with:
-      kit-ref: v0.2.0
+      kit-ref: v0.2.1
       test-script: tests/natmod_check.sh
 
   release:
     if: ${{ inputs.tag }}
     permissions:
       contents: write
-    uses: PyDevices/micropython-natmod/.github/workflows/natmod-release.yml@v0.2.0
+    uses: PyDevices/micropython-natmod/.github/workflows/natmod-release.yml@v0.2.1
     with:
       tag: ${{ inputs.tag }}
       expected-sha: ${{ inputs.expected-sha }}
-      kit-ref: v0.2.0
+      kit-ref: v0.2.1
       test-script: tests/natmod_check.sh
 
   # The library index (lib.omnipython.org) takes the release once its files
